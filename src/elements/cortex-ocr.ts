@@ -10,6 +10,8 @@ import {
   formatValue,
   pick,
 } from '../ui/labels'
+import { DOCUMENT_HELP, INE_SIDE_HELP, VALIDATION_HELP } from '../ui/help-content'
+import { withHelp, type HelpContent } from '../ui/help-tip'
 import type { DocumentType, OcrEngine, OcrResult } from '../types/ocr'
 
 const DOCUMENT_TYPES: DocumentType[] = ['auto', 'ine', 'curp', 'cfdi', 'csf']
@@ -28,6 +30,7 @@ const ENGINES: OcrEngine[] = ['auto', 'mistral', 'glm']
  *   accept         MIME types para upload (default según document-type)
  *   theme          "dark" | "light"
  *   show-result    "true" | "false" — mostrar el resumen al usuario final (default: "true")
+ *   help           "true" | "false" — botones "?" con ayuda para el usuario final (default: "true")
  *
  * JS property:
  *   onResult  (data: OcrResult) => void
@@ -96,6 +99,10 @@ export class CortexOcr extends BaseElement {
     }
   }
 
+  protected override mainHelp(): HelpContent {
+    return DOCUMENT_HELP[this.docType]!
+  }
+
   protected override render(body: HTMLElement): void {
     const titles = this.bothSides ? ['Anverso de la INE', 'Reverso de la INE'] : [undefined]
     this.captures = titles.map(() => null)
@@ -105,7 +112,7 @@ export class CortexOcr extends BaseElement {
       const heading = document.createElement('p')
       heading.className = 'element-heading'
       heading.textContent = this.headingText
-      body.append(heading)
+      body.append(withHelp(heading, this.helpTip(this.headingText, this.mainHelp()), 'heading'))
     }
 
     const grid = document.createElement('div')
@@ -114,6 +121,7 @@ export class CortexOcr extends BaseElement {
       (title, i) =>
         new CaptureSlot({
           title,
+          help: title ? this.helpTip(title, INE_SIDE_HELP[i as 0 | 1]) : null,
           mode: this.captureMode,
           accept: this.acceptTypes,
           hint: this.acceptHint,
@@ -169,7 +177,8 @@ export class CortexOcr extends BaseElement {
       this.callOnResult(result)
       this.showResultPanel(this.buildPanel(result))
     } catch (err) {
-      this.handleError(err)
+      // El archivo sigue cargado: en errores temporales se puede reintentar sin volver a elegirlo
+      this.handleError(err, { retry: () => void this.submit() })
     } finally {
       this.setLoading(false)
     }
@@ -183,7 +192,7 @@ export class CortexOcr extends BaseElement {
     }
     const checks = Object.entries(result.validations)
       .filter(([, ok]) => ok !== null)
-      .map(([key, ok]) => ({ label: VALIDATION_LABELS[key] ?? key, ok }))
+      .map(([key, ok]) => ({ label: VALIDATION_LABELS[key] ?? key, ok, why: VALIDATION_HELP[key] }))
     // MOTOR_DE_RESPALDO es informativo para el integrador, no para el usuario final
     const warnings = result.warnings.filter((w) => w !== 'MOTOR_DE_RESPALDO').map((w) => WARNING_LABELS[w] ?? w)
     const clean = warnings.length === 0 && result.completeness >= 0.75

@@ -22,8 +22,10 @@ export function reflectAttributes(ctor: CustomElementConstructor & { observedAtt
         return this.getAttribute(attr)
       },
       set(this: HTMLElement, value: unknown) {
-        if (value === null || value === undefined || value === false) this.removeAttribute(attr)
-        else this.setAttribute(attr, value === true ? 'true' : String(value))
+        // `false` se escribe como "false": los atributos booleanos (help, liveness, show-result…) son
+        // verdaderos por defecto, así que quitarlos los volvería a activar
+        if (value === null || value === undefined) this.removeAttribute(attr)
+        else this.setAttribute(attr, String(value))
       },
     })
   }

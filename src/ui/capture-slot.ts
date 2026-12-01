@@ -1,6 +1,7 @@
 import { FileDropzone } from './file-dropzone'
 import { CameraCapture, type CameraFacing, type CameraGuide } from './camera-capture'
 import { base64ToBlob } from '../core/image'
+import { withHelp } from './help-tip'
 
 export type CaptureMode = 'upload' | 'camera' | 'both'
 
@@ -9,6 +10,8 @@ interface CaptureSlotOptions {
   mode: CaptureMode
   accept: string
   hint?: string
+  /** Botón "?" junto al título del paso. */
+  help?: HTMLElement | null
   facing: CameraFacing
   guide: CameraGuide
   onReady: (blob: Blob) => void
@@ -35,7 +38,7 @@ export class CaptureSlot {
       const title = document.createElement('span')
       title.className = 'slot__title'
       title.textContent = opts.title
-      header.append(title)
+      header.append(withHelp(title, opts.help ?? null))
       slot.append(header)
     }
 
@@ -70,6 +73,7 @@ export class CaptureSlot {
         facing: opts.facing,
         guide: opts.guide,
         startLabel: opts.facing === 'user' ? 'Tomar selfie' : 'Tomar foto con la cámara',
+        canUpload: opts.mode === 'both',
         onCapture: (base64) => {
           const blob = base64ToBlob(base64)
           this.dropzone?.showSelected(blob, 'Foto de la cámara')

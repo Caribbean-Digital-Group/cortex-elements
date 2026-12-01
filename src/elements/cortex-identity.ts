@@ -3,8 +3,10 @@ import { cropToBase64, faceRegion, prepareUpload } from '../core/image'
 import { CortexApiError, type ApiClient } from '../core/api-client'
 import { CaptureSlot, type CaptureMode } from '../ui/capture-slot'
 import { FACE_GUIDE } from '../ui/camera-capture'
-import { createResultPanel, type ResultStatus } from '../ui/result-panel'
+import { createResultPanel, type ResultCheck, type ResultStatus } from '../ui/result-panel'
 import { WARNING_LABELS, formatValue } from '../ui/labels'
+import { IDENTITY_HELP } from '../ui/help-content'
+import { withHelp, type HelpContent } from '../ui/help-tip'
 import type { IdentityResult } from '../types/identity'
 import type { OcrEngine } from '../types/ocr'
 
@@ -44,7 +46,7 @@ const HIDDEN_WARNINGS = new Set(['LIVENESS_NO_DISPONIBLE', 'MOTOR_DE_RESPALDO'])
  *                     La selfie del paso 2 siempre se toma en vivo con la cámara frontal (sin adjuntar archivo).
  *   engine            "auto" | "mistral" | "glm"  Motor de OCR para extract-document  (default: "auto")
  *   external-id       Referencia propia (expediente, folio) que se guarda con la verificación
- *   theme, show-result
+ *   theme, show-result, help
  *
  * El nivel de similitud de `similarity_approved` se configura en el dashboard (Identidad).
  *
@@ -130,6 +132,10 @@ export class CortexIdentity extends BaseElement {
     }
   }
 
+  protected override mainHelp(): HelpContent {
+    return IDENTITY_HELP.overview
+  }
+
   protected override render(body: HTMLElement): void {
     this.idBlob = null
     this.selfieBlob = null
@@ -171,7 +177,7 @@ export class CortexIdentity extends BaseElement {
     return list
   }
 
-  private section(step: Step, title: string, hint: string): HTMLElement {
+  private section(step: Step, title: string, hint: string, help: HelpContent): HTMLElement {
     const section = document.createElement('section')
     section.className = 'wizard-step'
     section.dataset.wizardStep = String(step)
@@ -182,7 +188,7 @@ export class CortexIdentity extends BaseElement {
     const sub = document.createElement('p')
     sub.className = 'wizard-step__hint'
     sub.textContent = hint
-    section.append(heading, sub)
+    section.append(withHelp(heading, this.helpTip(title, help)), sub)
     return section
   }
 
@@ -204,7 +210,7 @@ export class CortexIdentity extends BaseElement {
   }
 
   private buildIdStep(): HTMLElement {
-    const section = this.section(1, 'Identificación oficial (INE)', 'Adjunta o fotografía el frente de tu INE, completo y sin reflejos.')
+    const section = this.section(1, 'Identificación oficial (INE)', 'Adjunta o fotografía el frente de tu INE, completo y sin reflejos.', IDENTITY_HELP.document)
     const next = this.button('Continuar', 'primary', () => {
       this.prepareDocument()
       this.goTo(2)
@@ -233,7 +239,7 @@ export class CortexIdentity extends BaseElement {
   }
 
   private buildSelfieStep(): HTMLElement {
-    const section = this.section(2, 'Selfie', 'Mira a la cámara con buena luz, sin lentes oscuros ni gorra.')
+    const section = this.section(2, 'Selfie', 'Mira a la cámara con buena luz, sin lentes oscuros ni gorra.', IDENTITY_HELP.selfie)
     const submit = this.button('Verificar identidad', 'primary', () => void this.submit())
     submit.disabled = true
     submit.dataset.submit = ''
@@ -471,10 +477,22 @@ export class CortexIdentity extends BaseElement {
             : 'El rostro no coincide con la INE. Intenta con más luz y de frente.'
           : undefined
 
-    const checks = [
-      { label: `El rostro coincide con la INE (≥ ${pct(result.threshold)})`, ok: result.face_match },
-      { label: `Nivel de similitud configurado (≥ ${pct(result.min_similarity)})`, ok: result.similarity_approved },
-      { label: 'Prueba de vida', ok: result.liveness },
+    const checks: ResultCheck[] = [
+      {
+        label: `El rostro coincide con la INE (≥ ${pct(result.threshold)})`,
+        ok: result.face_match,
+        why: 'La selfie no se parece lo suficiente a la fotografía de la INE.',
+      },
+      {
+        label: `Similitud mínima requerida (≥ ${pct(result.min_similarity)})`,
+        ok: result.similarity_approved,
+        why: 'La coincidencia quedó por debajo del mínimo que pide este sitio.',
+      },
+      {
+        label: 'Prueba de vida (selfie tomada en el momento)',
+        ok: result.liveness,
+        why: 'No pudimos confirmar que la selfie se tomó en vivo. Evita fotos de otras fotos o de pantallas.',
+      },
     ]
     const rows: Array<[string, string]> = []
     const doc = result.document
@@ -483,14 +501,18 @@ export class CortexIdentity extends BaseElement {
       const curp = formatValue(doc.fields['curp'])
       if (name) rows.push(['Nombre', name])
       if (curp) rows.push(['CURP', curp])
-      checks.push({ label: 'INE vigente', ok: doc.validations['vigente'] ?? null })
+      checks.push({ label: 'INE vigente', ok: doc.validations['vigente'] ?? null, why: 'La credencial ya venció.' })
     }
 
     const panel = createResultPanel({
       status,
       title,
       subtitle,
-      metric: { label: 'Similitud facial', value: result.similarity },
+      metric: {
+        label: 'Similitud facial',
+        value: result.similarity,
+        help: this.helpTip('Similitud facial', IDENTITY_HELP.similarity),
+      },
       rows,
       checks,
       warnings: result.warnings

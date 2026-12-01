@@ -9,6 +9,8 @@ import {
   resolveLayout,
 } from './appearance'
 import { SHARED_CSS } from '../styles/shared'
+import { friendlyError } from '../ui/errors'
+import { createHelpTip, withHelp, type HelpContent } from '../ui/help-tip'
 import type { ElementId, ElementLayout, ElementsAppearance } from '../types/appearance'
 
 /** Máximo que se oculta el element esperando el diseño remoto en la primera carga (evita el parpadeo). */
@@ -35,6 +37,7 @@ const PROGRESS_STEPS = ['Captura', 'Análisis', 'Resultado']
  *   show-result        "true" (default) | "false" — show the built-in result summary
  *   layout             "classic" | "compact" | "guided" — gana a la estructura configurada en el dashboard
  *   remote-appearance  "false" ignora el diseño del dashboard (default: se aplica)
+ *   help               "true" (default) | "false" — botones "?" con ayuda para el usuario final
  *
  * JS property:
  *   appearance  Diseño explícito (mismo contrato que GET /elements/config). Gana al diseño remoto.
@@ -68,7 +71,7 @@ export abstract class BaseElement extends HTMLElement {
   private resultShown = false
 
   static get observedAttributes(): string[] {
-    return ['api-key', 'api-url', 'layout', 'remote-appearance']
+    return ['api-key', 'api-url', 'layout', 'remote-appearance', 'help']
   }
 
   constructor() {
@@ -212,6 +215,19 @@ export abstract class BaseElement extends HTMLElement {
     if (style) style.textContent = appearanceCss(this.effectiveAppearance)
   }
 
+  // ── Ayuda ─────────────────────────────────────────────────────────────────
+
+  /** Ayuda general del element (el "?" junto al título). null = sin ayuda. */
+  protected mainHelp(): HelpContent | null {
+    return null
+  }
+
+  /** Botón "?" con la ayuda indicada, o null si el integrador la desactivó con `help="false"`. */
+  protected helpTip(label: string, content: HelpContent | null): HTMLElement | null {
+    if (!content || this.getAttribute('help') === 'false') return null
+    return createHelpTip(label, content)
+  }
+
   private buildHeader(layout: ElementLayout): HTMLElement {
     const copy = customCopy(this.effectiveAppearance, this.elementId)
     const defaults = this.defaultCopy()
@@ -229,7 +245,7 @@ export abstract class BaseElement extends HTMLElement {
     const title = document.createElement('h2')
     title.className = 'layout-header__title'
     title.textContent = copy.title ?? defaults.title
-    textBox.append(title)
+    textBox.append(withHelp(title, this.helpTip(title.textContent, this.mainHelp())))
     const description = copy.description ?? (layout === 'guided' ? defaults.description : null)
     if (description) {
       const p = document.createElement('p')
@@ -362,8 +378,12 @@ export abstract class BaseElement extends HTMLElement {
   /**
    * Displays an error in the element's shadow DOM and emits cortex:error.
    * Always uses textContent — never innerHTML — to avoid XSS from server messages.
+   *
+   * El evento lleva el código y el mensaje original; en pantalla se muestra la versión para el usuario
+   * final (qué pasó + qué hacer). `retry` agrega "Intentar de nuevo" en errores temporales;
+   * `raw` muestra el mensaje tal cual (errores locales que ya están redactados para el usuario).
    */
-  protected handleError(error: unknown): void {
+  protected handleError(error: unknown, options: { retry?: () => void; raw?: boolean } = {}): void {
     const code = (error as { code?: string })?.code ?? 'UNKNOWN_ERROR'
     const message =
       error instanceof Error
@@ -373,10 +393,36 @@ export abstract class BaseElement extends HTMLElement {
           : String(error)
     this.emit('cortex:error', { code, message })
     const errEl = this.shadowRoot?.querySelector<HTMLElement>('[data-error]')
-    if (errEl) {
-      errEl.textContent = message // textContent, NOT innerHTML
-      errEl.hidden = false
+    if (!errEl) return
+
+    const friendly = options.raw ? { message } : friendlyError(code, message)
+    const line = (className: string, text: string) => {
+      const p = document.createElement('p')
+      p.className = className
+      p.textContent = text // textContent, NOT innerHTML
+      return p
     }
+    errEl.replaceChildren(line('error-msg__text', friendly.message))
+    if (friendly.tip) errEl.append(line('error-msg__tip', friendly.tip))
+    if (friendly.config) {
+      // El usuario final no puede resolverlo: el código le sirve a quien administra el sitio
+      errEl.append(line('error-msg__code', `Código: ${code}`))
+      console.warn(`[cortex] ${code}: ${message}`)
+    }
+    const retry = options.retry
+    if (retry && friendly.retryable) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'btn btn--secondary error-msg__retry'
+      btn.textContent = 'Intentar de nuevo'
+      btn.addEventListener('click', () => {
+        this.hideError()
+        retry()
+      })
+      errEl.append(btn)
+    }
+    errEl.hidden = false
+    errEl.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   }
 
   protected hideError(): void {
@@ -386,7 +432,7 @@ export abstract class BaseElement extends HTMLElement {
 
   protected requireClient(): ApiClient | null {
     if (!this.client) {
-      this.handleError({ code: 'INVALID_API_KEY', message: 'Configura un api-key válido.' })
+      this.handleError({ code: 'INVALID_API_KEY', message: 'Configura un api-key válido.' }, { raw: true })
       return null
     }
     return this.client

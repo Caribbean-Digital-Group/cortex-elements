@@ -13,6 +13,10 @@ interface DropzoneOptions {
 }
 
 const DEFAULT_LABEL = 'Arrastra un archivo aquí o haz clic para seleccionar'
+const TOUCH_LABEL = 'Toca aquí para elegir un archivo'
+
+/** Pantalla táctil sin mouse (celular o tableta). */
+const isTouch = () => typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches
 
 /**
  * FileDropzone — reusable drag-and-drop + click-to-upload UI with image preview.
@@ -37,7 +41,7 @@ export class FileDropzone {
   constructor(private readonly opts: DropzoneOptions) {
     this.maxBytes = opts.maxBytes ?? MAX_FILE_SIZE_BYTES
     this.allowedMimes = expandAccept(opts.accept ?? 'image/*,application/pdf')
-    this.defaultLabel = opts.label ?? DEFAULT_LABEL
+    this.defaultLabel = opts.label ?? (isTouch() ? TOUCH_LABEL : DEFAULT_LABEL)
 
     const zone = document.createElement('div')
     zone.className = 'dropzone'

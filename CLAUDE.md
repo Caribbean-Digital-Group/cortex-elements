@@ -131,11 +131,24 @@ y el element emite `cortex:error` con `{ code, message }`. Códigos útiles para
 ## Especificación de cada custom element
 
 Atributos comunes: `api-key` (requerido), `api-url`, `theme` (`dark` | `light`), `show-result` (`true` | `false`),
-`layout` (`classic` | `compact` | `guided`) y `remote-appearance` (`false` ignora el diseño del dashboard).
+`layout` (`classic` | `compact` | `guided`), `remote-appearance` (`false` ignora el diseño del dashboard) y
+`help` (`false` oculta los botones "?" de ayuda al usuario final).
 Propiedad JS común: `element.appearance` (diseño explícito; ver "Diseño configurable desde el dashboard").
 Eventos comunes: `cortex:result`, `cortex:error` (`{ code, message }`), `cortex:loading` (`{ loading }`).
 Callback: propiedad JS `element.onResult = (data) => {}` (nunca se evalúa el atributo `on-result`).
 Cambiar un atributo de configuración re-renderiza el element. `element.reset()` vuelve al estado inicial.
+
+**Ayuda y errores para el usuario final** (usuarios sin conocimientos técnicos, contexto mexicano):
+
+- `ui/help-tip.ts` crea el botón "?" con su burbuja (hover, foco, toque; Esc y clic fuera la cierran). Los textos
+  viven en `ui/help-content.ts` (qué documento es, dónde se obtiene —gob.mx/curp, sat.gob.mx—, cómo tomar la foto).
+  Cada element expone la ayuda general con `mainHelp()` y la de cada título con `helpTip(label, content)`.
+- `ui/errors.ts` traduce cada `code` del backend a "qué pasó + qué hacer". El evento `cortex:error` conserva el
+  código y el mensaje original; los errores de configuración (key, dominio, cuota) muestran un mensaje neutro con
+  el código y dejan el detalle en `console.warn`. Al agregar un código en el backend, agregar aquí su entrada.
+- `handleError(err, { retry })` agrega "Intentar de nuevo" en errores temporales (red, saturación, límite por minuto).
+- En el panel de resultado, una revisión que no pasa lleva su explicación (`why`); las que pasan no agregan ruido.
+- Propiedades booleanas: `el.help = false` escribe `help="false"` (todos los flags son verdaderos por defecto).
 
 ### `<cortex-ocr />`
 
@@ -196,7 +209,8 @@ solo una. Cada comparación se registra en el dashboard (sin imágenes) con su `
 `src/core/base-element.ts` monta el shadow DOM común (`[data-error]`, `[data-loading]`, `[data-body]`, `[data-result]`)
 y llama `render(body)` del element. Helpers: `emit`, `setLoading(loading, message)`, `handleError` (solo `textContent`),
 `requireClient`, `showResultPanel`, `callOnResult`, `reset`. Los subcomponentes de UI viven en `src/ui/`
-(`capture-slot`, `file-dropzone`, `camera-capture`, `signature-canvas`, `result-panel`, `labels`).
+(`capture-slot`, `file-dropzone`, `camera-capture`, `signature-canvas`, `result-panel`, `labels`,
+`help-tip`, `help-content`, `errors`).
 
 ---
 

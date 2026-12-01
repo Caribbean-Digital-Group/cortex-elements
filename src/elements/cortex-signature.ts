@@ -4,6 +4,8 @@ import { FileDropzone } from '../ui/file-dropzone'
 import { SignatureCanvas } from '../ui/signature-canvas'
 import { createResultPanel, type ResultStatus } from '../ui/result-panel'
 import { WARNING_LABELS } from '../ui/labels'
+import { SIGNATURE_HELP } from '../ui/help-content'
+import { withHelp, type HelpContent } from '../ui/help-tip'
 import type { SignatureResult, SignatureSampleSource } from '../types/signature'
 
 type SignatureMode = 'upload' | 'canvas' | 'both'
@@ -29,7 +31,7 @@ const EXTERNAL_ID_MAX = 100
  *                  "both"   → el usuario elige adjuntar o dibujar
  *   threshold    0–1  Similitud mínima para `authentic` (default del servidor: 0.80)
  *   external-id  Referencia propia (contrato, folio) que se guarda con la comparación
- *   theme, show-result
+ *   theme, show-result, help
  *
  * El nivel de similitud de `similarity_approved` se configura en el dashboard (Comparables).
  *
@@ -88,6 +90,10 @@ export class CortexSignature extends BaseElement {
     }
   }
 
+  protected override mainHelp(): HelpContent {
+    return SIGNATURE_HELP.overview
+  }
+
   protected override render(body: HTMLElement): void {
     this.reference = null
     this.sampleFile = null
@@ -98,7 +104,7 @@ export class CortexSignature extends BaseElement {
     const panels = document.createElement('div')
     panels.className = 'sig-panels'
 
-    const refPanel = this.panel('Firma de referencia')
+    const refPanel = this.panel('Firma de referencia', SIGNATURE_HELP.reference)
     const refDropzone = new FileDropzone({
       accept: SIGNATURE_ACCEPT,
       label: REFERENCE_LABEL,
@@ -113,7 +119,10 @@ export class CortexSignature extends BaseElement {
     this.dropzones = [refDropzone]
 
     const mode = this.sampleMode
-    const samplePanel = this.panel(mode === 'canvas' ? 'Dibuja la firma a verificar' : 'Firma a verificar')
+    const samplePanel =
+      mode === 'canvas'
+        ? this.panel('Dibuja la firma a verificar', SIGNATURE_HELP.drawing)
+        : this.panel('Firma a verificar', SIGNATURE_HELP.sample)
 
     if (mode !== 'canvas') {
       const sampleDropzone = new FileDropzone({
@@ -167,13 +176,13 @@ export class CortexSignature extends BaseElement {
     body.append(panels, actions)
   }
 
-  private panel(title: string): HTMLElement {
+  private panel(title: string, help: HelpContent): HTMLElement {
     const panel = document.createElement('div')
     panel.className = 'sig-panel'
     const heading = document.createElement('p')
     heading.className = 'sig-panel__title'
     heading.textContent = title
-    panel.append(heading)
+    panel.append(withHelp(heading, this.helpTip(title, help), 'panel'))
     return panel
   }
 
@@ -224,11 +233,27 @@ export class CortexSignature extends BaseElement {
       status,
       title,
       subtitle: result.sample_source === 'canvas' ? 'Referencia vs firma dibujada' : 'Referencia vs firma adjunta',
-      metric: { label: 'Similitud', value: result.similarity },
+      metric: {
+        label: 'Similitud',
+        value: result.similarity,
+        help: this.helpTip('Similitud', SIGNATURE_HELP.similarity),
+      },
       checks: [
-        { label: `Validación del API (≥ ${pct(result.threshold)})`, ok: result.authentic },
-        { label: `Nivel de similitud configurado (≥ ${pct(result.min_similarity)})`, ok: result.similarity_approved },
-        { label: 'Proporciones', ok: result.scores.aspect >= 0.75 },
+        {
+          label: `Las firmas se parecen (≥ ${pct(result.threshold)})`,
+          ok: result.authentic,
+          why: 'Los trazos de las dos firmas son demasiado distintos.',
+        },
+        {
+          label: `Similitud mínima requerida (≥ ${pct(result.min_similarity)})`,
+          ok: result.similarity_approved,
+          why: 'El parecido quedó por debajo del mínimo que pide este sitio.',
+        },
+        {
+          label: 'Proporciones similares',
+          ok: result.scores.aspect >= 0.75,
+          why: 'Una firma es mucho más ancha o más alta que la otra. Recorta las imágenes para que solo se vea la firma.',
+        },
       ],
       warnings: result.warnings.map((w) => WARNING_LABELS[w] ?? w),
       resetLabel: 'Comparar otra firma',

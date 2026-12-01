@@ -9,6 +9,8 @@ interface CameraCaptureOptions {
   /** Guía visual sobre el video: óvalo para rostro, marco de credencial para documentos. */
   guide?: CameraGuide
   startLabel?: string
+  /** Hay un cargador de archivos junto a la cámara: los errores lo ofrecen como alternativa. */
+  canUpload?: boolean
 }
 
 const MAX_CAPTURE_SIDE = 1920
@@ -145,8 +147,12 @@ export class CameraCapture {
     this.stopStream() // nunca dejar un stream previo encendido
     this.capturedBase64 = null
     this.previewImg.removeAttribute('src')
+    // Sin cámara disponible, la salida depende de si el paso también acepta archivos
+    const alt = (withUpload: string, cameraOnly: string) => (this.opts.canUpload ? withUpload : cameraOnly)
     if (!navigator.mediaDevices?.getUserMedia) {
-      this.opts.onError('Este navegador no permite usar la cámara. Sube un archivo en su lugar.')
+      this.opts.onError(
+        `Este navegador no permite usar la cámara. ${alt('Sube un archivo en su lugar.', 'Abre esta página en Chrome o Safari actualizados.')}`,
+      )
       return
     }
     try {
@@ -157,12 +163,14 @@ export class CameraCapture {
       this.video.srcObject = this.stream
       this.setState('live')
     } catch (err) {
-      const denied = err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'SecurityError')
-      this.opts.onError(
-        denied
-          ? 'Permiso de cámara denegado. Habilítalo en tu navegador o sube un archivo.'
-          : 'No se pudo iniciar la cámara. Sube un archivo en su lugar.',
-      )
+      const name = err instanceof DOMException ? err.name : ''
+      const message =
+        name === 'NotAllowedError' || name === 'SecurityError'
+          ? `No tenemos permiso para usar la cámara. Toca el candado junto a la dirección de la página, permite la cámara y vuelve a intentarlo.${alt(' También puedes subir un archivo.', '')}`
+          : name === 'NotFoundError' || name === 'OverconstrainedError'
+            ? `No encontramos una cámara en este dispositivo. ${alt('Sube un archivo en su lugar.', 'Abre esta página en tu celular.')}`
+            : `No se pudo iniciar la cámara. Cierra otras aplicaciones que la estén usando e inténtalo de nuevo.${alt(' También puedes subir un archivo.', '')}`
+      this.opts.onError(message)
       this.setState('idle')
     }
   }

@@ -4,6 +4,8 @@ export interface ResultCheck {
   label: string
   /** true = pasa, false = falla, null = no evaluado */
   ok: boolean | null
+  /** Explicación en lenguaje llano; se muestra solo cuando la revisión no pasa. */
+  why?: string
 }
 
 export interface ResultPanelOptions {
@@ -11,7 +13,7 @@ export interface ResultPanelOptions {
   title: string
   subtitle?: string
   /** Métrica destacada, p. ej. "Similitud 94%" */
-  metric?: { label: string; value: number }
+  metric?: { label: string; value: number; help?: HTMLElement | null }
   rows?: Array<[string, string]>
   checks?: ResultCheck[]
   warnings?: string[]
@@ -49,7 +51,9 @@ export function createResultPanel(opts: ResultPanelOptions): HTMLElement {
     const pct = Math.round(Math.max(0, Math.min(1, opts.metric.value)) * 100)
     const metric = el('div', 'result__metric')
     const label = el('div', 'result__metric-label')
-    label.append(el('span', undefined, opts.metric.label), el('strong', undefined, `${pct}%`))
+    const name = el('span', 'result__metric-name', opts.metric.label)
+    if (opts.metric.help) name.append(opts.metric.help)
+    label.append(name, el('strong', undefined, `${pct}%`))
     const bar = el('div', 'result__bar')
     const fill = el('div', 'result__bar-fill')
     fill.style.width = `${pct}%`
@@ -71,7 +75,13 @@ export function createResultPanel(opts: ResultPanelOptions): HTMLElement {
     for (const check of opts.checks) {
       const state = check.ok === null ? 'na' : check.ok ? 'ok' : 'fail'
       const item = el('li', `check check--${state}`)
-      item.append(el('span', 'check__dot', check.ok === null ? '–' : check.ok ? '✓' : '✕'), el('span', undefined, check.label))
+      const dot = el('span', 'check__dot', check.ok === null ? '–' : check.ok ? '✓' : '✕')
+      dot.setAttribute('aria-hidden', 'true')
+      const text = el('span', 'check__text', check.label)
+      // Lectores de pantalla: el estado no depende solo del ícono
+      text.append(el('span', 'sr-only', check.ok === null ? ' (no evaluado)' : check.ok ? ' (correcto)' : ' (no se cumple)'))
+      if (check.ok === false && check.why) text.append(el('span', 'check__why', check.why))
+      item.append(dot, text)
       checks.append(item)
     }
     panel.append(checks)

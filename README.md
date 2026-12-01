@@ -82,7 +82,7 @@ src/
 ├── index.ts        # registra los tres custom elements
 ├── elements/       # cortex-ocr, cortex-identity, cortex-signature
 ├── core/           # api-client, base-element, appearance (diseño del dashboard), validators
-├── ui/             # dropzone, cámara, canvas de firma
+├── ui/             # dropzone, cámara, canvas de firma, ayuda ("?") y mensajes de error
 ├── styles/         # tokens y estilos (Shadow DOM + CSS variables)
 └── types/          # tipos de resultado
 demo/               # páginas de prueba de `npm run demo`
@@ -95,5 +95,11 @@ Los clientes eligen estructura (`classic`, `compact`, `guided`), colores, bordes
 **cortex-verify → Elements → Personalizar diseño**. Cada element lee ese diseño con su API key al cargarse
 (`GET /elements/config`) y, si algo falla, conserva el diseño original. Los atributos `layout`/`theme` y el CSS del
 integrador siempre ganan; `remote-appearance="false"` lo desactiva. Detalle en `CLAUDE.md`.
+
+## Ayuda para el usuario final
+
+Cada element incluye botones "?" con explicaciones en lenguaje llano (qué documento se pide, dónde se obtiene, cómo
+tomar una buena foto) y mensajes de error que dicen qué hacer para resolverlos. `help="false"` oculta los "?".
+El evento `cortex:error` sigue entregando el `code` y el mensaje original del servidor.
 
 Sin frameworks de UI: TypeScript + Custom Elements API nativa. La referencia de atributos, eventos y contratos está en `CLAUDE.md` y en la documentación del dashboard (`/dashboard/elements`).

@@ -33,7 +33,7 @@
   border-radius: var(--cortex-radius);
   box-shadow: var(--cortex-shadow);
   padding: 1.5rem;
-  overflow: hidden;
+  /* Sin overflow: hidden — las burbujas de ayuda pueden sobresalir de la tarjeta */
   transition: opacity 0.2s ease;
 }
 
@@ -51,6 +51,148 @@
   font-size: 0.875rem;
   padding: 0.625rem 0.875rem;
   margin-bottom: 1rem;
+}
+
+.error-msg__text {
+  font-weight: 600;
+}
+
+/* Qué hacer para resolverlo: se lee como texto normal, no como alarma */
+.error-msg__tip {
+  margin-top: 0.125rem;
+  color: var(--cortex-text);
+}
+
+.error-msg__code {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--cortex-text-muted);
+}
+
+.error-msg__retry {
+  margin-top: 0.5rem;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.8125rem;
+}
+
+/* ── Ayuda ("?") ─────────────────────────────────────────────────────────────── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.title-row > :first-child {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.title-row--heading {
+  margin-bottom: 1rem;
+}
+
+.title-row--panel {
+  margin-bottom: 0.625rem;
+}
+
+.help {
+  display: inline-flex;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.help__btn {
+  position: relative;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  border: 1px solid var(--cortex-border);
+  background: var(--cortex-surface);
+  color: var(--cortex-text-muted);
+  font-family: var(--cortex-font);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+/* Área táctil de 44 px sin agrandar el ícono */
+.help__btn::after {
+  content: '';
+  position: absolute;
+  inset: -0.75rem;
+}
+
+.help__btn:hover,
+.help__btn[aria-expanded='true'] {
+  color: var(--cortex-primary);
+  border-color: var(--cortex-primary);
+}
+
+.help__btn:focus-visible {
+  outline: 2px solid var(--cortex-border-focus);
+  outline-offset: 2px;
+}
+
+.help__bubble {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--cortex-border);
+  border-radius: var(--cortex-radius-sm);
+  background: var(--cortex-surface);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color: var(--cortex-text);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+}
+
+.help__title {
+  font-weight: 600;
+}
+
+.help__list {
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+  color: var(--cortex-text-muted);
+}
+
+.help__list li {
+  padding-left: 1rem;
+  text-indent: -1rem;
+}
+
+.help__list li::before {
+  content: '✓ ';
+  color: var(--cortex-success);
+  font-weight: 700;
+}
+
+.result__metric-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
 }
 
 /* ── Loading overlay ─────────────────────────────────────────────────────────── */
@@ -676,8 +818,19 @@
 
 .check {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem;
+}
+
+.check__dot {
+  margin-top: 0.0625rem;
+}
+
+.check__why {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  color: var(--cortex-text-muted);
 }
 
 .check__dot {
@@ -781,6 +934,14 @@
   margin-bottom: 0.625rem;
 }
 
+[data-layout='compact'] .title-row--heading {
+  margin-bottom: 0.625rem;
+}
+
+[data-layout='compact'] .title-row > .element-heading {
+  margin-bottom: 0;
+}
+
 [data-layout='compact'] .dropzone {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -862,6 +1023,10 @@
   text-align: center;
   gap: 0.75rem;
   margin-bottom: 1.5rem;
+}
+
+[data-layout='guided'] .layout-header .title-row {
+  justify-content: center;
 }
 
 [data-layout='guided'] .layout-header__title {
